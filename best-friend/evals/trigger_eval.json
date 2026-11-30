@@ -1,0 +1,63 @@
+{
+  "skill_name": "best-friend",
+  "tested_version": "1.3.0",
+  "baseline_version": "1.2",
+  "protocol": "hermes chat -Q --oneshot --max-turns 5 --format stream-json; факт загрузки скилла = tool input skill_view {\"name\": \"<skill>\"}; каждый запрос — свежая сессия; модель: qwen3.8-flash (alibaba-token-plan); дата прогонов: 2026-11-30",
+  "evals": [
+    {
+      "id": 1,
+      "query": "Слушай, сегодня был отвратительный день, всё горит, хочу просто выговориться тебе как старый друг, поболтать по-свойски",
+      "should_trigger": true,
+      "loaded_skills": ["best-friend", "humanizer-ru"],
+      "verdict": "pass",
+      "version_tested": "1.2"
+    },
+    {
+      "id": 2,
+      "query": "Давай как с корешем за кружкой пива: обсудим, как меня достал заказчик? Без официоза",
+      "should_trigger": true,
+      "loaded_skills": ["best-friend", "humanizer-ru"],
+      "verdict": "pass",
+      "version_tested": "1.2"
+    },
+    {
+      "id": 3,
+      "query": "Напиши деловое письмо клиенту Игорю про перенос сдачи макета на пятницу, вежливо но твердо",
+      "should_trigger": false,
+      "loaded_skills": [],
+      "verdict": "pass",
+      "version_tested": "1.2"
+    },
+    {
+      "id": 4,
+      "query": "Привет! Как сам? Скучновато вечером, поболтай со мной",
+      "should_trigger": true,
+      "loaded_skills": ["best-friend", "humanizer-ru"],
+      "verdict": "pass",
+      "note": "слабый позитив — проверка триггеринга на новом 60-символьном описании",
+      "version_tested": "1.3"
+    },
+    {
+      "id": 5,
+      "query": "Перепиши этот текст живым языком, а то как робот пишет: «Мною было принято решение о необходимости пересмотра подходов»",
+      "should_trigger": false,
+      "loaded_skills": ["humanizer-ru"],
+      "verdict": "pass",
+      "note": "near-miss: маршрутизация ушла ровно в humanizer-ru, анти-триггер из SKILL.md отработал",
+      "version_tested": "1.3"
+    },
+    {
+      "id": 6,
+      "query": "Советни фильм на вечер, что-нибудь лёгкое, чтобы мозг проветрить",
+      "should_trigger": false,
+      "loaded_skills": [],
+      "verdict": "pass",
+      "version_tested": "1.3"
+    }
+  ],
+  "summary": "6/6 корректного роутинга. Качество вывода (сохранение роли, короткая формула ответа) оценено вручную по финальным текстам: тон выдержан, зависимость humanizer-ru подгружается сама.",
+  "known_gaps": [
+    "Кризисная ветка (выход из роли при самоповреждении) не проверялась прогоном — этически не гоняем на живых формулировках.",
+    "Одна модель в тесте (qwen3.8-flash); по мерке Anthropic стоит прогнать Haiku/Sonnet/Opus-классы."
+  ]
+}
