@@ -165,6 +165,7 @@ When downloading a video file, save it to a scratch/working directory — NOT in
 ## Error Handling
 
 - **YouTube 429 / rate limit on datacenter IP**: the script already sleeps 3–15s before the request; retry once after ~30s, then fall back to yt-dlp (option 2) or Groq STT.
+- **Free Jina does NOT help for captions**: `r.jina.ai/<watch-url>` (no key, 20 RPM) returns only the watch page (title/description/chapters), not subtitles — don't spend attempts on it.
 - **Transcript disabled / no subtitles**: use **Groq STT pipeline** — `bash SKILL_DIR/scripts/groq_transcribe.sh "URL"`. This is the recommended fallback for long videos.
 - **Private/unavailable video**: relay the error and ask the user to verify the URL.
 - **No matching language**: if using MCP, retry `get-transcript-languages` to list options; if using the script, retry without `--language` to fetch any available transcript, then note the actual language to the user.
