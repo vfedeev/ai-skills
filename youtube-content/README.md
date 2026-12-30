@@ -44,7 +44,9 @@ flowchart TD
 | `scripts/groq_transcribe.sh` | STT-конвейер для видео без субтитров (yt-dlp + ffmpeg + Groq) |
 | `scripts/compact_transcript.py` | verbose_json → `[MM:SS]`, фильтр по времени |
 | `references/output-formats.md` | шаблоны всех форматов выдачи |
-| `references/yt-dlp-tips.md` | обходы 403: cookies, player_client, invidious |
+| `references/yt-dlp-tips.md` | обходы 403: cookies, player_client, invidious, свежий zipapp при бот-стене |
+| `references/browser-transcript.md` | браузерный запасной путь: транскрипт из панели Transcript при IP-блоке |
+| `references/lecture-to-vault.md` | пайплайн «лекция/эфир → пара заметок в Obsidian vault» |
 
 ## Требования
 

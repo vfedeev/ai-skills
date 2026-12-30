@@ -64,7 +64,7 @@ curl -sL -o ~/.local/bin/yt-dlp.pyz https://github.com/yt-dlp/yt-dlp/releases/la
 chmod +x ~/.local/bin/yt-dlp.pyz
 /usr/bin/python3 ~/.local/bin/yt-dlp.pyz --version   # must be recent
 ```
-On this server PATH `python3` is the Hermes venv WITHOUT pip, so `pip install -U/--user -U yt-dlp` fails — invoke the zipapp via `/usr/bin/python3` explicitly. (Native asset `yt-dlp_Linux_x86_64` was 404 in the tested release; the generic `yt-dlp` asset is the reliable one.)
+If `python3` on PATH has no pip (e.g. a venv without pip), `pip install -U/--user -U yt-dlp` fails — invoke the zipapp via `/usr/bin/python3` explicitly. (Native asset `yt-dlp_Linux_x86_64` was 404 in the tested release; the generic `yt-dlp` asset is the reliable one.)
 
 ## 10. Best-quality audio ("саундтрек") extraction
 When the ask is audio-only at maximum quality — never transcode, deliver the original stream:
@@ -87,10 +87,10 @@ python3 ~/.local/bin/yt-dlp.pyz "ytsearch15:<ЗАПРОС>" --flat-playlist \
 # 2) Resolve the channel handle of a promising hit:
 python3 ~/.local/bin/yt-dlp.pyz --no-download --print "%(uploader_id)s" "https://www.youtube.com/watch?v=ID"
 # 3) Search WITHIN that channel (URL-encode the query) — finds all same-topic videos to disambiguate:
-python3 ~/.local/bin/yt-dlp.pyz "https://www.youtube.com/@handle/search?query=%D1%81%D0%BE%D0%BB%D1%8F%D0%BD%D0%BA%D0%B0" \
+python3 ~/.local/bin/yt-dlp.pyz "https://www.youtube.com/@handle/search?query=<url-encoded-query>" \
   --flat-playlist --print "%(id)s | %(title)s"
 ```
-When several same-topic videos match (e.g. meat vs fish variants), fetch metadata for each candidate (`--print "%(title)s :: %(duration_string)s :: %(upload_date)s"` plus `%(description).1500s`) and pick the canonical one; report alternatives to the user.
+When several same-topic videos match (e.g. alternative uploads), fetch metadata for each candidate (`--print "%(title)s :: %(duration_string)s :: %(upload_date)s"` plus `%(description).1500s`) and pick the canonical one; report alternatives to the user.
 
 Pitfalls:
 - **Never leave an empty/invalid field in a `--print` template** (`%()s`, typo'd key): yt-dlp then dumps the ENTIRE info dict as Python-repr JSON — multi-megabyte output that floods the context window. Validate every field name; truncate long ones with a precision spec: `%(description).1500s`.
@@ -101,17 +101,17 @@ Pitfalls:
 
 ## 12. Bot-wall на всех клиентах: cookies + свежий zipapp (рабочая связка)
 
-Датацентровый IP ловит `LOGIN_REQUIRED` / «Sign in to confirm you're not a bot» на всех `player_client` (web/web_safari/mweb/tv/ios/android_vr/visionos/web_creator/web_music/tv_simply — проверено). Порядок:
+Датацентровый IP ловит `LOGIN_REQUIRED` / «Sign in to confirm you're not a bot» на всех `player_client` (web/web_safari/mweb/tv/ios/android_vr/visionos/web_creator/web_music/tv_simply). Порядок:
 
-1. **Скачать свежий zipapp.** Старый zipapp (2026.08.19) с cookies уже проходит бот-стену, но падает на n-challenge: `Error solving n challenge request using "node" provider ... TypeError: a.addOnDisposeCallback is not a function` (то же в bun) → `ERROR: The page needs to be reloaded.` Лечится обновлением yt-dlp, не вознёй с рантаймом:
+1. **Скачать свежий zipapp.** Старый zipapp с cookies уже проходит бот-стену, но падает на n-challenge: `Error solving n challenge request using "node" provider ... TypeError: a.addOnDisposeCallback is not a function` (то же в bun) → `ERROR: The page needs to be reloaded.` Лечится обновлением yt-dlp, не вознёй с рантаймом:
    ```bash
    curl -sL -o /tmp/yt-dlp-latest.pyz https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp
    python3 /tmp/yt-dlp-latest.pyz --version
    ```
-   Запуск: `--js-runtimes node --remote-components ejs:github` (node v22 на сервере есть; deno не установлен).
-2. **cookies залогиненного youtube.com** (пользователь экспортирует расширением Get cookies.txt LOCALLY с Android-браузера с расширениями типа Kiwi/Lemur — кидает файл в чат). С ними:
+   Запуск: `--js-runtimes node --remote-components ejs:github`.
+2. **cookies залогиненного youtube.com — запросить у пользователя.** Если бот-стена не снялась без них, попросить пользователя экспортировать cookies youtube.com из залогиненного браузера (расширение вроде Get cookies.txt LOCALLY) и прислать файл или текст в чат. Сохранённых cookies не держать: при каждой бот-стене запрашивать свежие. С ними:
    ```bash
-   cp ~/.hermes/cookies_youtube.txt ck_use.txt
+   cp cookies.txt ck_use.txt
    python3 /tmp/yt-dlp-latest.pyz --js-runtimes node --remote-components ejs:github \
      --cookies ck_use.txt --list-subs "URL"
    python3 /tmp/yt-dlp-latest.pyz --js-runtimes node --remote-components ejs:github \
@@ -130,9 +130,9 @@ Pitfalls:
        p = s.split()
        assert len(p) == 7, p
        out.append(h + '\t'.join(p))
-   open('/home/vvv/.hermes/cookies_youtube.txt', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+   open('cookies.txt', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
    ```
-   Оригинал — `~/.hermes/cookies_youtube.txt`: **лежит на сервере постоянно** (23 cookies, табы, chmod 600; пользователь разрешил хранить). При бот-стене сначала пробовать с его копией; новые просить только если протухли.
+   Рабочую копию cookies удалять после работы; на постоянное хранение не оставлять.
 4. **yt-dlp ПЕРЕЗАПИСЫВАЕТ файл, переданный в `--cookies`, при выходе** — даже если не смог его распарсить (затрёт оригинал пустым/своим). Никогда не давать `--cookies` на оригинал: каждый запуск — `cp <оригинал> ck_use.txt` и `--cookies ck_use.txt`.
 5. **PO-token провайдер (bgutil-ytdlp-pot-provider, Docker+плагин) не помогает** на таком блоке: `LOGIN_REQUIRED` приходит до генерации токена; не ставить и не тратить на него время.
-6. Прочие провайдеры/зеркала на этом IP мертвы: Invidious/Piped отдают 403/410/502, сторонние транскрипт-сервисы — Cloudflare или логин; `r.jina.ai` отдаёт страницу watch (название, описание, главы), но не субтитры; `youtubetranscript.com` отвечает «Transcript unavailable».
+6. Прочие провайдеры/зеркала на таком IP мертвы: Invidious/Piped отдают 403/410/502, сторонние транскрипт-сервисы — Cloudflare или логин; `r.jina.ai` отдаёт страницу watch (название, описание, главы), но не субтитры; `youtubetranscript.com` отвечает «Transcript unavailable».

@@ -7,7 +7,7 @@
 #
 # Examples:
 #   bash groq_transcribe.sh "https://youtube.com/watch?v=XXX"
-#   bash groq_transcribe.sh "https://youtube.com/watch?v=XXX" ~/work/ef/transcript.txt ru 1200
+#   bash groq_transcribe.sh "https://youtube.com/watch?v=XXX" ~/work/transcript.txt ru 1200
 #
 # Output: [MM:SS] text per line written to OUTPUT (never printed to stdout).
 # Side output: `status` file next to OUTPUT — RUNNING | DONE | FAIL_AUDIO | FAIL_TRANSCRIBE_<n>.

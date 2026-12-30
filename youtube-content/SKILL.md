@@ -2,24 +2,21 @@
 name: youtube-content
 description: "YouTube transcripts to summaries, threads, blogs."
 platforms: [linux, macos, windows]
-version: 1.1.0
+version: 1.2.0
 metadata:
   hermes:
     tags: [youtube, transcript, yt-dlp, video]
-    related_skills: [ai-transcribe, youtube-content]
+    related_skills: [ai-transcribe]
 ---
 
 # YouTube Content Tool
 
-## Сервер — единственное место работы (жёсткое правило пользователя)
+## Requirements & environment
 
-- **ПК пользователя через winremote / pc MCP — только после явного подтверждения пользователя в чате.** Для задач этого скилла ПК не использовать: всё нужное есть на сервере; ничего на ПК не скачивать и не класть.
-- **Инструменты на сервере (проверено 25.12.2026):**
-  - `~/.local/bin/yt-dlp.pyz` — свежий zipapp 2026.08.19, запуск `python3 ~/.local/bin/yt-dlp.pyz ...` (PATH-заглушка `~/.local/bin/yt-dlp` битая, содержимое «Not Found»; `/usr/bin/yt-dlp` — устаревший apt-пакет 2026.03.17, конфиг `/etc/yt-dlp.conf`);
-  - node v22.23.0 (`--js-runtimes node`), bun 1.4.5, npm; deno не установлен;
-  - ffmpeg 8.0.1 (`/usr/bin/ffmpeg`), python 3.14, curl;
-  - скилл-скрипты: `scripts/fetch_transcript.py` (venv `.venv/bin/python`, youtube-transcript-api), `scripts/groq_transcribe.sh` (Groq STT, ключ в `~/.hermes/.env`), `scripts/compact_transcript.py`.
-- Если YouTube отвечает «Sign in to confirm you're not a bot» на все клиенты и зеркала: (1) взять СВЕЖИЙ zipapp — скачать latest с GitHub release (`curl -sL -o /tmp/yt-dlp-latest.pyz https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp`), потому что старый 2026.08.19 падает на n-challenge с `TypeError: a.addOnDisposeCallback is not a function` в node/bun (лечится только обновлением); запуск с `--js-runtimes node --remote-components ejs:github`; (2) cookies залогиненного youtube.com, которые присылает пользователь, — `--cookies <рабочая_копия>`: с ними бот-стена снимается и уходят авто-субтитры `ru-orig`. PO-token провайдер (bgutil в Docker) НЕ помогает — LOGIN_REQUIRED отвечает до генерации токена, не ставить. Без cookies — не идти на ПК, а сообщить пользователю. Конвертация cookies, присланных текстом, и правило не терять оригинал: `references/yt-dlp-tips.md` §12.
+- **Tools:** recent `yt-dlp` (reliable form is the zipapp: `python3 ~/.local/bin/yt-dlp.pyz ...`), `ffmpeg`, `python3`, `curl`; optional JS runtime (node/deno) for yt-dlp n-challenge and ended-live streams.
+- **Skill scripts:** `scripts/fetch_transcript.py` (venv `.venv/bin/python`, youtube-transcript-api), `scripts/groq_transcribe.sh` (Groq STT, `GROQ_API_KEY` from `~/.hermes/.env` or environment), `scripts/compact_transcript.py`.
+- **Broken yt-dlp in PATH:** a failed installer can leave a plain-text stub (`Not Found`) at `~/.local/bin/yt-dlp` that shadows the real binary — diagnose with `head -1 "$(which yt-dlp)"` and `yt-dlp --version`, then invoke the zipapp explicitly instead of fixing PATH.
+- **Bot-wall** («Sign in to confirm you're not a bot» on all clients and mirrors): (1) download the latest zipapp from GitHub releases (`curl -sL -o /tmp/yt-dlp-latest.pyz https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp`) — older builds fail n-challenge with `TypeError: a.addOnDisposeCallback is not a function` in node/bun; run with `--js-runtimes node --remote-components ejs:github`; (2) if the wall persists, ask the user for cookies of a logged-in youtube.com — the user exports them and sends the file or text in chat — and pass `--cookies <working copy>`, which lifts the wall and exposes auto-subs like `ru-orig`. PO-token providers (bgutil in Docker) do NOT help — LOGIN_REQUIRED fires before token generation; don't install. Without cookies, report the block to the user; never use stored or persisted cookies. Cookie conversion and copy rule: `references/yt-dlp-tips.md` §12.
 
 ## When to use
 
@@ -167,7 +164,7 @@ python3 SKILL_DIR/scripts/compact_transcript.py /tmp/full.json --from 48:00 --to
 3. **If still empty** (no subtitles on video): use **Groq STT pipeline** — `bash SKILL_DIR/scripts/groq_transcribe.sh "URL"`. This handles download, splitting, transcription, and merge in one command. Runs longer than a few minutes go background: `terminal(background=true, heartbeat=600)`, then read the `status` file and transcript chunk-by-chunk when notified (integer `heartbeat` implies notify-on-complete; use it if the `notify` boolean trips over string serialization). When the user also asked to download the video («скачай»), run a separate background yt-dlp job into the same `~/work/` folder.
 4. **Time range**: if user wants only a portion (e.g. practical part), filter with `compact_transcript.py --from MM:SS --to MM:SS` or specify range in the note.
 5. **Chunk if needed**: if the transcript exceeds ~50K characters, split into overlapping chunks (~40K with 2K overlap) and summarize each chunk before merging.
-6. **Transform** into the requested output format. If the user did not specify a format, default to a summary. Лекцию/эфир в vault «Лекции Апрок» (пара конспект+транскрипт с YAML-frontmatter, источник без YouTube) — пайплайн и формат заметок в `references/lecture-to-vault.md`.
+6. **Transform** into the requested output format. If the user did not specify a format, default to a summary. Лекцию/эфир в Obsidian vault (пара заметок: конспект + транскрипт с YAML-frontmatter) — пайплайн и формат заметок в `references/lecture-to-vault.md`.
 7. **Verify**: re-read the transformed output to check for coherence, correct timestamps, and completeness before presenting.
 
 ## Token Optimization
@@ -180,21 +177,21 @@ python3 SKILL_DIR/scripts/compact_transcript.py /tmp/full.json --from 48:00 --to
 **Before (this session):** ~600K input tokens
 **After optimization:** ~300K input tokens (÷2)
 
-When downloading video for the user, save to `~/work/` (not vault) to avoid syncing large files via Syncthing.
+When downloading video for the user, save it to a working folder such as `~/work/` (not the notes/vault folder) so large files do not get synced or committed.
 
 ## Лекция/эфир → заметки в vault (конспект + транскрипт)
 
-Типовой цикл (принят и утверждён пользователем, эфир «ИИ-агенты для дизайнера», 28.10.2026):
+Типовой цикл:
 1. Транскрипт (пути выше) → `transcript.txt` [ММ:СС]. Если эфир > квоты Groq — см. ASPH-питфол, watch-повтор хвоста.
 2. `split -l` на ~5 частей по таймкодам → суммаризация. **Правило делегирования:** тексты финальных ответов детей при доставке между сессиями теряются/обрезаются (~200 знаков в live-логах). Требуй в задаче ребёнка: «запиши конспект файлом digest_NN.md (write_file) И верни тем же текстом» — родителю читай с диска, доставка не критична. Хвост ≤20 мин суммаризирует сам родитель.
 3. Единый конспект собирается родителем из digest-файлов: разделы по темам, таймкоды источников сохраняются, реклама/розыгрыши/проверки звука/лирика вырезаются (в транскрипте остаются).
-4. Заметки в vault `Лекции Апрок/<Тема>/`: `… — конспект эфира.md` + `… — транскрипт эфира.md` (body транскрипта целиком, ~200 КБ — ок). **Обязателен YAML-фронтматтер** по конвенции подпапки АЕ: `course/type: lecture/kind: summary|transcript/source_type/date/duration/speakers/tags`. Источник — «видеозапись прямого эфира …», **без слова и ссылки на YouTube** (стойкое требование пользователя). Дату бери из `--print "%(release_date)s | %(upload_date)s"`, не угадывай.
-5. После записей `chmod 644` (Syncthing). Перед сдачей — аудит на CJK: `text-parser-ru/scripts/strip_cjk.py` (аудит) + полный Unicode-скан; Groq-Whisper RU обычно чистый, ничего выдумывать не надо.
+4. Заметки в vault `<папка курса>/<Тема>/`: `… — конспект эфира.md` + `… — транскрипт эфира.md` (body транскрипта целиком, ~200 КБ — ок). **Обязателен YAML-фронтматтер** по конвенции существующих заметок папки: `course/type: lecture/kind: summary|transcript/source_type/date/duration/speakers/tags`. Источник — «видеозапись прямого эфира …»; если пользователь просит не упоминать платформу — без слова и ссылки на YouTube. Дату бери из `--print "%(release_date)s | %(upload_date)s"`, не угадывай.
+5. После записей `chmod 644`, если vault синхронизируется (Syncthing не отдаёт 600 на Windows). Перед сдачей — аудит на CJK: `text-parser-ru/scripts/strip_cjk.py`, если скилл установлен (аудит) + полный Unicode-скан; Groq-Whisper RU обычно чистый, ничего выдумывать не надо.
 6. Рабочие артефакты (`~/work/…` — видео, аудио, чанки, digest-черновики) по завершении удаляй по просьбе пользователя; до сдачи конспекта не удаляй (нужны для пересборки).
 
 ## Additional Rules
 - yt-dlp вызывается из PATH и падает мгновенно с «Not: command not found» или пустой ошибкой: failed installers leave a plain-text stub (file content `Not Found`) at `~/.local/bin/yt-dlp` that shadows the real binary — diagnose with `head -1 "$(which yt-dlp)"`, then run the fresh zipapp explicitly: `YTD="python3 ~/.local/bin/yt-dlp.pyz" bash groq_transcribe.sh ...` (check `--version` ≥ 2026 — system apt builds are often 2024 and cannot handle post_live).
-- YouTube live streams (ended): на старых yt-dlp (2024) клиент `tv_embedded` отдаёт DASH, но скачивает ПУСТОЙ файл. На yt-dlp ≥2026 всем ended-live нужен JS-runtime: ставь deno (`curl -fsSL https://deno.land/install.sh | sh`) и качай `yt-dlp --js-runtimes deno -f "136+140/best" --merge-output-format mp4`. Формат-айди 136=720p, 140=audio (muxed-DASH, bestaudio отдельно может отсутствовать — смотри `--list-formats`). Клиенты android/web/ios/tv_embedded на ended-live выдают «This live event has ended»; `mweb` отдаёт только HLS. **JS-runtime нужен и для аудио** (`-f 140/bestaudio -x`), не только для видео; путь к deno передавай явно: `--js-runtimes "deno:/home/vvv/.deno/bin/deno"`.
+- YouTube live streams (ended): на старых yt-dlp (2024) клиент `tv_embedded` отдаёт DASH, но скачивает ПУСТОЙ файл. На yt-dlp ≥2026 всем ended-live нужен JS-runtime: ставь deno (`curl -fsSL https://deno.land/install.sh | sh`) и качай `yt-dlp --js-runtimes deno -f "136+140/best" --merge-output-format mp4`. Формат-айди 136=720p, 140=audio (muxed-DASH, bestaudio отдельно может отсутствовать — смотри `--list-formats`). Клиенты android/web/ios/tv_embedded на ended-live выдают «This live event has ended»; `mweb` отдаёт только HLS. **JS-runtime нужен и для аудио** (`-f 140/bestaudio -x`), не только для видео; путь к deno передавай явно: `--js-runtimes "deno:$HOME/.deno/bin/deno"`.
 - **Битый yt-dlp в PATH:** `~/.local/bin/yt-dlp` может быть заглушкой-«leftover» (содержимое `Not Found`, первая строка) и затенять системный — симптом `/home/…/yt-dlp: line 1: Not: command not found`. Проверка: `head -1 $(which yt-dlp)` (должна быть shebang, не текст) и `yt-dlp --version`. Рабочий свежий — zipapp: `python3 ~/.local/bin/yt-dlp.pyz --version` (2026.x). Не чинить PATH-скриптами — просто зови .pyz.
 - Groq API с датацентрового IP: urllib/python requests ловят HTTP 403 Cloudflare error 1010 (TLS-fingerprint block). `curl` проходит стабильно — транскрибируй чанки через subprocess curl -F, не через requests. Проверка живости: `curl -s https://api.groq.com/openai/v1/models -H "Authorization: Bearer $KEY"`.
 - Pitfall (sandbox secret-redaction): маскировщик секретов в tool-вызовах переписывает строки вида `API_KEY=*** / `sess=None` в передаваемом коде → SyntaxError. Называй переменные не-ключевыми словами (bearer, token_value) и собирай имена ключевых констант из подстрок (chr(71)+"ROQ"...). После write_file скрипта с такими именами всегда py_compile перед запуском.
@@ -203,6 +200,7 @@ When downloading video for the user, save to `~/work/` (not vault) to avoid sync
 ## Error Handling
 
 - **YouTube 429 / IP-block on datacenter IP**: fetch_transcript.py routinely reports "YouTube is blocking requests from your IP" from cloud IPs — don't chase proxies; the yt-dlp zipapp (option 2) still fetches subs and search from the same IP. Retry once after ~30s only for genuine rate-limits, otherwise fall back to yt-dlp, then the browser transcript panel (option 3, `references/browser-transcript.md`), then Groq STT.
+- **Both paths blocked AND the transcript is already attached**: `fetch_transcript.py` 403 + yt-dlp «Sign in to confirm you're not a bot» on every client — do not cycle mirrors, do not switch machines. When the user's message already carries a transcript/summary of the video (attached context), work from that text and say plainly in the reply that subtitle fetching from the server IP is blocked and the text came from the attachment. ASR garbles product names and numbers — re-check names, prices and counts against the primary source (release notes, vendor page).
 - **Transcript disabled / no subtitles**: use **Groq STT pipeline** — `bash SKILL_DIR/scripts/groq_transcribe.sh "URL"`. This is the recommended fallback for long videos.
 - **Private/unavailable video**: relay the error and ask the user to verify the URL.
 - **No matching language**: if using MCP, retry `get-transcript-languages` to list options; if using the script, retry without `--language` to fetch any available transcript, then note the actual language to the user.
@@ -267,6 +265,6 @@ If you still get 403, try:
 
 After downloading, you can feed the resulting file to any local transcription tool (e.g., Whisper) if you need subtitles.
 
-**Save location:** When downloading video for the user, always save to `~/work/` (NOT vault) — avoids syncing 300MB+ files via Syncthing. If user wants it in a web-accessible location, use `~/public_html/videos/`.
+**Save location:** When downloading video for the user, save it to a working folder such as `~/work/` (NOT the notes/vault folder) so large files do not get synced. If a web-accessible location is wanted, use `~/public_html/videos/`.
 
 **Audio-only / soundtrack at maximum quality:** follow `references/yt-dlp-tips.md` §10 — original Opus stream (id 251), `-c copy` remux/split only, never transcode; Telegram's 50 MB per-file limit means splitting. If every client returns HTTP 400 "Precondition check failed", the installed yt-dlp is stale — §9 (zipapp install).
